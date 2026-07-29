@@ -1,0 +1,1067 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Order Desk — Automated Order Entry</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#241F1C;
+    --paper:#F7F3EC;
+    --surface:#FFFFFF;
+    --line:#E3DACB;
+    --indigo:#233A5E;
+    --indigo-soft:#EBEFF6;
+    --turmeric:#C68A1E;
+    --turmeric-soft:#FBF0DA;
+    --confirmed:#3D7A56;
+    --confirmed-soft:#E6F1EA;
+    --review:#B5751E;
+    --review-soft:#FBF0DA;
+    --rejected:#A13F3F;
+    --rejected-soft:#F7E9E8;
+    --muted:#8A8072;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; background:var(--paper); color:var(--ink);
+    font-family:'Inter',sans-serif; font-size:14px; line-height:1.5;
+  }
+  .topbar{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:18px 36px; border-bottom:1px solid var(--line);
+    background:var(--surface);
+  }
+  .brand{display:flex; align-items:baseline; gap:12px;}
+  .brand .mark{
+    width:34px; height:34px; border-radius:7px; background:var(--indigo);
+    display:inline-flex; align-items:center; justify-content:center;
+    font-family:'Fraunces',serif; color:var(--turmeric-soft); font-size:17px; font-weight:600;
+  }
+  h1{font-family:'Fraunces',serif; font-weight:600; font-size:20px; margin:0;}
+  .sub{color:var(--muted); font-size:11.5px; margin-top:1px;}
+  .nav{display:flex; gap:4px; background:var(--paper); border-radius:10px; padding:4px;}
+  .nav-btn{
+    padding:8px 16px; border-radius:7px; font-size:12.5px; font-weight:600; color:var(--muted);
+    cursor:pointer; background:transparent;
+  }
+  .nav-btn.active{background:var(--indigo); color:#fff;}
+
+  .layout{display:grid; grid-template-columns:1fr 400px; gap:0; min-height:calc(100vh - 68px);}
+  .layout.no-side{grid-template-columns:1fr;}
+  .layout.no-side .side{display:none;}
+  .main{padding:24px 36px; border-right:1px solid var(--line); overflow-x:auto;}
+  .side{padding:24px 24px; max-height:calc(100vh - 68px); overflow-y:auto;}
+  .view{display:none;}
+  .view.active{display:block;}
+
+  .tabs{display:flex; gap:6px; margin-bottom:16px; flex-wrap:wrap;}
+  .tab{
+    padding:6px 13px; border-radius:20px; font-size:12px; font-weight:500;
+    background:var(--surface); border:1px solid var(--line); cursor:pointer; color:var(--muted); white-space:nowrap;
+  }
+  .tab.active{background:var(--indigo); color:#fff; border-color:var(--indigo);}
+
+  table{width:100%; min-width:820px; border-collapse:collapse; background:var(--surface); border-radius:10px; overflow:hidden; border:1px solid var(--line);}
+  th{
+    text-align:left; font-size:10.5px; text-transform:uppercase; letter-spacing:.04em;
+    color:var(--muted); font-weight:600; padding:10px 13px; border-bottom:1px solid var(--line); white-space:nowrap;
+  }
+  td{padding:11px 13px; border-bottom:1px solid var(--line); font-size:13px; white-space:nowrap;}
+  tr:last-child td{border-bottom:none;}
+  tr.order-row{cursor:pointer; transition:background .1s;}
+  tr.order-row:hover{background:var(--indigo-soft);}
+  tr.order-row.selected{background:var(--indigo-soft);}
+  .empty{padding:40px; text-align:center; color:var(--muted); white-space:normal;}
+
+  .badge{
+    display:inline-block; padding:3px 9px; border-radius:20px; font-size:10.5px; font-weight:600;
+    text-transform:uppercase; letter-spacing:.02em;
+  }
+  .badge.confirmed, .badge.paid, .badge.completed{background:var(--confirmed-soft); color:var(--confirmed);}
+  .badge.needs_review, .badge.partial, .badge.in_progress{background:var(--review-soft); color:var(--review);}
+  .badge.rejected, .badge.unpaid, .badge.not_started, .badge.overdue{background:var(--rejected-soft); color:var(--rejected);}
+  .badge.unassigned{background:var(--paper); color:var(--muted); border:1px dashed var(--line);}
+  .mono{font-family:'JetBrains Mono',monospace; font-size:11.5px; color:var(--muted);}
+
+  .card{
+    background:var(--surface); border:1px solid var(--line); border-radius:10px;
+    padding:16px; margin-bottom:14px;
+  }
+  .card h2{font-family:'Fraunces',serif; font-size:14px; margin:0 0 3px; font-weight:600;}
+  .card .hint{font-size:11.5px; color:var(--muted); margin-bottom:12px;}
+
+  label{display:block; font-size:11px; font-weight:600; color:var(--muted); margin:10px 0 4px; text-transform:uppercase; letter-spacing:.03em;}
+  label:first-of-type{margin-top:0;}
+  textarea, input[type=text], input[type=email], input[type=number], select{
+    width:100%; border:1px solid var(--line); border-radius:7px; padding:8px 10px;
+    font-family:'Inter',sans-serif; font-size:12.5px; background:var(--paper); resize:vertical;
+  }
+  textarea{min-height:80px;}
+  input[type=file]{font-size:11.5px; width:100%;}
+  .row2{display:grid; grid-template-columns:1fr 1fr; gap:8px;}
+
+  button{
+    font-family:'Inter',sans-serif; font-weight:600; font-size:12.5px; cursor:pointer;
+    border:none; border-radius:7px; padding:9px 14px;
+  }
+  .btn-primary{background:var(--indigo); color:#fff;}
+  .btn-primary:hover{background:#1a2c48;}
+  .btn-secondary{background:var(--indigo-soft); color:var(--indigo); width:100%; margin-top:8px;}
+  .btn-confirm{background:var(--confirmed); color:#fff;}
+  .btn-reject{background:var(--rejected); color:#fff;}
+  .btn-row{display:flex; gap:8px; margin-top:10px;}
+  .btn-row button{flex:1;}
+
+  .detail-item{
+    display:flex; justify-content:space-between; padding:7px 0; border-bottom:1px dashed var(--line);
+    font-size:12.5px; gap:10px;
+  }
+  .detail-item span:first-child{color:var(--muted); flex-shrink:0;}
+  .detail-item span:last-child{text-align:right;}
+  .detail-item:last-child{border-bottom:none;}
+  .item-row{padding:8px 0; border-bottom:1px dashed var(--line);}
+  .item-row:last-child{border-bottom:none;}
+  .item-row .top{display:flex; justify-content:space-between; font-size:12.5px;}
+  .item-row .issue{color:var(--rejected); font-size:11px; display:block; margin-top:2px;}
+  .item-row .sku{font-family:'JetBrains Mono',monospace; font-size:10.5px; color:var(--muted); display:block; margin-top:2px;}
+  .total-line{display:flex; justify-content:space-between; font-weight:700; padding-top:8px; font-size:13.5px;}
+  .notes{background:var(--review-soft); border-radius:7px; padding:9px 11px; font-size:12px; color:var(--review); margin-top:8px;}
+  .email-preview{
+    background:var(--indigo-soft); border-radius:7px; padding:11px; font-family:'JetBrains Mono',monospace;
+    font-size:11px; white-space:pre-wrap; margin-top:8px; color:var(--indigo); max-height:200px; overflow:auto;
+  }
+  .doc-link{
+    display:flex; align-items:center; justify-content:space-between; background:var(--indigo-soft);
+    border-radius:7px; padding:9px 11px; margin-top:8px; font-size:12px; color:var(--indigo);
+  }
+  .doc-link a{color:var(--indigo); font-weight:600; text-decoration:none;}
+  .doc-link a:hover{text-decoration:underline;}
+  .placeholder{color:var(--muted); text-align:center; padding:44px 10px; font-size:12.5px;}
+  .toast{
+    position:fixed; bottom:22px; right:22px; background:var(--indigo); color:#fff; padding:11px 16px;
+    border-radius:8px; font-size:12.5px; opacity:0; transform:translateY(8px); transition:all .25s; pointer-events:none; z-index:100;
+  }
+  .toast.show{opacity:1; transform:translateY(0);}
+  .qty-badge{font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--indigo); background:var(--indigo-soft); padding:2px 7px; border-radius:5px;}
+  .inline-form{display:flex; gap:6px; margin-top:6px;}
+  .inline-form input, .inline-form select{flex:1;}
+  .inline-form button{flex-shrink:0; padding:8px 12px;}
+
+  .timeline{margin-top:6px;}
+  .timeline-item{display:flex; gap:10px; padding:6px 0;}
+  .timeline-dot{width:7px; height:7px; border-radius:50%; background:var(--indigo); margin-top:5px; flex-shrink:0;}
+  .timeline-body{font-size:12px;}
+  .timeline-body .ev{font-weight:600;}
+  .timeline-body .det{color:var(--muted); font-size:11.5px;}
+  .timeline-body .ts{color:var(--muted); font-size:10.5px; margin-top:1px;}
+
+  .stat-grid{display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:20px;}
+  .stat-card{background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:16px;}
+  .stat-card .n{font-family:'Fraunces',serif; font-size:26px; font-weight:600;}
+  .stat-card .l{font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; margin-top:2px;}
+  .stat-card.warn .n{color:var(--review);}
+  .stat-card.danger .n{color:var(--rejected);}
+  .bar-row{display:flex; align-items:center; gap:10px; margin-bottom:8px; font-size:12.5px;}
+  .bar-label{width:110px; flex-shrink:0; color:var(--muted);}
+  .bar-track{flex:1; height:8px; background:var(--paper); border-radius:5px; overflow:hidden;}
+  .bar-fill{height:100%; background:var(--indigo); border-radius:5px;}
+  .bar-val{width:36px; text-align:right; font-family:'JetBrains Mono',monospace; font-size:11.5px;}
+
+  .stock-bar-track{width:80px; height:6px; background:var(--paper); border-radius:4px; overflow:hidden; display:inline-block; vertical-align:middle; margin-right:6px;}
+  .stock-bar-fill{height:100%; border-radius:4px;}
+
+  .neworder-grid{display:grid; grid-template-columns:1.1fr 0.9fr; gap:24px;}
+  .neworder-grid .card{margin-bottom:0;}
+  .example-chip{
+    display:inline-block; background:var(--indigo-soft); color:var(--indigo); border-radius:7px;
+    padding:8px 10px; font-size:11.5px; margin-bottom:6px; cursor:pointer; width:100%;
+  }
+  .example-chip:hover{background:#dde5f2;}
+  .recent-mini{display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px dashed var(--line); font-size:12.5px;}
+  .recent-mini:last-child{border-bottom:none;}
+  @media (max-width: 900px){ .neworder-grid{grid-template-columns:1fr;} }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <span class="mark">OD</span>
+    <div>
+      <h1>Order Desk</h1>
+      <div class="sub">Automated order entry — intake, assignment, finance &amp; fulfillment</div>
+    </div>
+  </div>
+  <div class="nav" id="nav">
+    <div class="nav-btn active" data-view="orders">Orders</div>
+    <div class="nav-btn" data-view="neworder">New order</div>
+    <div class="nav-btn" data-view="analytics">Analytics</div>
+    <div class="nav-btn" data-view="inventory">Inventory</div>
+    <div class="nav-btn" data-view="settings">Settings</div>
+  </div>
+</div>
+
+<div class="layout" id="layout">
+  <div class="main">
+
+    <div class="view active" id="view-orders">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:16px; margin-bottom:14px; flex-wrap:wrap;">
+        <div class="tabs" id="tabs" style="margin-bottom:0;">
+          <div class="tab active" data-filter="all">All orders</div>
+          <div class="tab" data-filter="confirmed">Confirmed</div>
+          <div class="tab" data-filter="needs_review">Needs review</div>
+          <div class="tab" data-filter="rejected">Rejected</div>
+          <div class="tab" data-filter="completed">Completed</div>
+          <div class="tab" data-filter="unassigned">Unassigned</div>
+          <div class="tab" data-filter="unpaid">Unpaid</div>
+          <div class="tab" data-filter="overdue">Overdue</div>
+        </div>
+        <div style="position:relative; min-width:220px;">
+          <input type="text" id="customer-search" placeholder="Search customer name…" style="width:100%; padding:8px 32px 8px 12px;">
+          <span id="clear-search" onclick="clearSearch()" style="display:none; position:absolute; right:10px; top:50%; transform:translateY(-50%); cursor:pointer; color:var(--muted); font-weight:700;">✕</span>
+        </div>
+      </div>
+      <div id="history-banner" style="display:none;"></div>
+      <table>
+        <thead>
+          <tr>
+            <th>Order</th><th>Customer</th><th>Qty</th><th>Total</th><th>Deadline</th>
+            <th>Assigned to</th><th>Payment</th><th>Fulfillment</th><th>Status</th><th>Received</th>
+          </tr>
+        </thead>
+        <tbody id="order-tbody">
+          <tr><td colspan="10" class="empty">No orders yet — use "New order" above to submit one.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="view" id="view-neworder">
+      <div class="neworder-grid">
+        <div class="card">
+          <h2>Simulate an incoming order</h2>
+          <div class="hint">This stands in for a real inbox — paste an email body and/or attach an Excel or PDF order, exactly like what the system would receive from a real customer email.</div>
+          <div class="row2">
+            <div>
+              <label>Sender name</label>
+              <input type="text" id="sender-name" placeholder="e.g. Sunrise Textiles">
+            </div>
+            <div>
+              <label>Sender email</label>
+              <input type="email" id="sender-email" placeholder="orders@...">
+            </div>
+          </div>
+          <label>Sender phone</label>
+          <input type="text" id="sender-phone" placeholder="98765 43210">
+          <label>Email body text (optional if attaching a document)</label>
+          <textarea id="email-text" style="min-height:140px;" placeholder="Hi, please process order for 50 units of Cotton Shirt Blue L and 30 units of Denim Jeans Black 32. Need by August 5."></textarea>
+          <div class="row2">
+            <div>
+              <label>Excel attachment</label>
+              <input type="file" id="excel-file" accept=".xlsx,.xls,.csv">
+            </div>
+            <div>
+              <label>PDF attachment</label>
+              <input type="file" id="pdf-file" accept=".pdf">
+            </div>
+          </div>
+          <button class="btn-primary" id="submit-order" style="width:100%; margin-top:16px; padding:12px;">Process order</button>
+        </div>
+
+        <div>
+          <div class="card" id="recent-card">
+            <h2>Recently submitted</h2>
+            <div class="hint">Your last few test orders from this session.</div>
+            <div id="recent-list"><div class="hint">Nothing submitted yet.</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="view" id="view-analytics">
+      <div class="stat-grid" id="analytics-stats"></div>
+      <div class="card">
+        <h2>Orders by format</h2>
+        <div class="hint">How orders are arriving — email text, Excel, PDF, or a mix.</div>
+        <div id="format-bars"></div>
+      </div>
+      <div class="card">
+        <h2>Fulfillment breakdown</h2>
+        <div class="hint">Where confirmed orders stand in the dispatch pipeline.</div>
+        <div id="fulfillment-bars"></div>
+      </div>
+      <div class="card" id="low-stock-card">
+        <h2>Low stock alert</h2>
+        <div class="hint">Products below 50 units — inventory should be notified.</div>
+        <div id="low-stock-list"></div>
+      </div>
+    </div>
+
+    <div class="view" id="view-inventory">
+      <div class="card">
+        <h2>Add a new product</h2>
+        <div class="hint">Adds an item to the catalog so incoming orders can match against it.</div>
+        <div class="row3">
+          <div>
+            <label>SKU</label>
+            <input type="text" id="new-sku" placeholder="e.g. CTN-SHT-GRN-M">
+          </div>
+          <div style="grid-column: span 2;">
+            <label>Product name</label>
+            <input type="text" id="new-name" placeholder="e.g. Cotton Shirt Green M">
+          </div>
+        </div>
+        <div class="row3">
+          <div>
+            <label>Unit price (Rs.)</label>
+            <input type="number" id="new-price" min="0" step="0.01" placeholder="450">
+          </div>
+          <div>
+            <label>Max order qty</label>
+            <input type="number" id="new-max" min="0" placeholder="500">
+          </div>
+          <div>
+            <label>Stock on hand</label>
+            <input type="number" id="new-stock" min="0" placeholder="200">
+          </div>
+        </div>
+        <button class="btn-primary" id="add-product-btn" style="width:auto; padding:10px 20px;">Add product</button>
+      </div>
+
+      <table>
+        <thead>
+          <tr><th>SKU</th><th>Product</th><th>Unit price</th><th>Max order qty</th><th>Stock on hand</th><th></th></tr>
+        </thead>
+        <tbody id="inventory-tbody"></tbody>
+      </table>
+    </div>
+
+    <div class="view" id="view-settings">
+      <div class="neworder-grid">
+        <div class="card">
+          <h2>Email intake mode</h2>
+          <div class="hint">Choose how new orders arrive. This is entirely the owner's call — switch anytime, no restart needed.</div>
+
+          <div class="row2" style="margin-bottom:14px;">
+            <div class="example-chip" id="mode-manual" style="cursor:pointer; text-align:center; font-weight:600;" onclick="setMode(false)">📝 Manual</div>
+            <div class="example-chip" id="mode-auto" style="cursor:pointer; text-align:center; font-weight:600;" onclick="setMode(true)">🔄 Automatic</div>
+          </div>
+          <div class="hint" id="mode-explainer">Manual: use the "New order" page to paste emails or upload documents yourself.</div>
+
+          <label style="margin-top:14px;">Inbox email address</label>
+          <input type="text" id="settings-email" placeholder="orders@yourbusiness.com">
+          <label>App password <span style="text-transform:none; font-weight:400;">(not your real password — see README)</span></label>
+          <input type="text" id="settings-app-password" placeholder="Leave blank to keep the saved one">
+
+          <div id="auto-fields" style="display:none; margin-top:14px;">
+            <div class="row2">
+              <div>
+                <label>IMAP server</label>
+                <input type="text" id="settings-imap" value="imap.gmail.com">
+              </div>
+              <div>
+                <label>Folder</label>
+                <input type="text" id="settings-folder" value="INBOX">
+              </div>
+            </div>
+            <label>Poll interval (seconds)</label>
+            <input type="number" id="settings-interval" value="60" min="30">
+          </div>
+
+          <label style="margin-top:16px;">📤 Send emails automatically</label>
+          <div class="hint" style="margin-top:-2px; margin-bottom:8px;">Independent of the fetch mode above — works whether orders arrive manually or automatically.</div>
+          <div class="row2" style="margin-bottom:0;">
+            <div class="example-chip" id="send-off" style="cursor:pointer; text-align:center; font-weight:600;" onclick="setAutoSend(false)">Off — preview only</div>
+            <div class="example-chip" id="send-on" style="cursor:pointer; text-align:center; font-weight:600;" onclick="setAutoSend(true)">On — actually send</div>
+          </div>
+          <div class="hint" style="margin-top:6px;">When on, confirmation, rejection, review-notice, and shipping emails are sent for real (using the account above) at each step — not just generated for preview.</div>
+
+          <button class="btn-primary" id="save-settings" style="width:100%; margin-top:16px; padding:12px;">Save settings</button>
+        </div>
+
+        <div>
+          <div class="card">
+            <h2>Connection status</h2>
+            <div id="connector-status"><div class="hint">Loading…</div></div>
+            <button class="btn-secondary" id="poll-now-btn" style="margin-top:10px;">Poll now</button>
+          </div>
+
+          <div class="card">
+            <h2>🧠 AI (Gemini) — order detection &amp; field extraction</h2>
+            <div class="hint">
+              When a Gemini API key is set below, AI becomes the <strong>primary</strong> way the system decides whether an email is an order and pulls out customer name, contact details, delivery date, shipping address, and items — used the same way for manually pasted orders and for automatically fetched inbox mail. Regex/keyword rules are only a fallback, used automatically if the API call itself fails (bad key, no network, rate limit) — never as the everyday default when a key is configured.
+            </div>
+            <div class="hint" style="margin-top:8px;">
+              No key configured → the system runs on free rule-based detection and regex extraction only, exactly as before.
+            </div>
+
+            <label style="margin-top:14px;">Gemini API key</label>
+            <input type="text" id="settings-gemini-key" placeholder="Leave blank to keep the saved one, or to stay rule-based only">
+            <label>Model</label>
+            <input type="text" id="settings-gemini-model" value="gemini-2.0-flash">
+          </div>
+
+          <div class="card">
+            <h2>Setup help</h2>
+            <div class="hint">Full step-by-step instructions for generating a Gmail App Password and connecting your inbox are in the project README under "Connecting a real inbox."</div>
+            <div class="hint" style="margin-top:10px;">
+              <strong>Reduce false positives:</strong> create a Gmail filter that labels genuine order emails (e.g. "Orders") and set the Folder field above to that label instead of INBOX — that way only order mail is ever checked, even before the AI or rule-based filter runs.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+
+  </div>
+
+  <div class="side">
+    <div class="card" id="detail-card">
+      <h2>Order detail</h2>
+      <div id="detail-body"><div class="placeholder">Select an order from the tracker to see full details — customer, items, assignment, finance, fulfillment, and history.</div></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const API = '';
+let orders = [];
+let selectedId = null;
+let activeFilter = 'all';
+let searchQuery = '';
+let recentSubmissions = [];
+const STAFF = ['Unassigned', 'Priya (Sales)', 'Arjun (Inventory)', 'Neha (Billing)', 'Rohit (Sales)'];
+
+function toast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+function fmtMoney(v){ return 'Rs.' + Number(v).toLocaleString('en-IN', {maximumFractionDigits:2}); }
+function fmtDate(iso){ const d = new Date(iso); return d.toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'}); }
+function fmtDateTime(iso){ const d = new Date(iso); return d.toLocaleString('en-IN', {day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit'}); }
+function fmtLabel(s){ return (s || '').replace(/_/g, ' '); }
+function fmtSource(s){
+  const map = { email_text: 'Email', excel: 'Excel', pdf: 'PDF', mixed: 'Email + attachment' };
+  return map[s] || s;
+}
+
+// ---------- Navigation ----------
+document.getElementById('nav').addEventListener('click', (e) => {
+  if (!e.target.classList.contains('nav-btn')) return;
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  e.target.classList.add('active');
+  const view = e.target.dataset.view;
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById('view-' + view).classList.add('active');
+
+  const layout = document.getElementById('layout');
+  layout.classList.toggle('no-side', view !== 'orders');
+
+  if (view === 'analytics') loadAnalytics();
+  if (view === 'inventory') loadInventory();
+  if (view === 'settings') loadEmailSettings();
+}
+
+);
+
+function goToView(view){
+  document.querySelector(`.nav-btn[data-view="${view}"]`).click();
+}
+
+// ---------- Orders tracker ----------
+async function loadOrders(){
+  const res = await fetch(API + '/orders');
+  orders = await res.json();
+  renderTable();
+}
+
+function renderTable(){
+  const tbody = document.getElementById('order-tbody');
+  let filtered = orders;
+  if (activeFilter === 'unassigned') filtered = orders.filter(o => !o.assigned_to);
+  else if (activeFilter === 'unpaid') filtered = orders.filter(o => o.payment_status === 'unpaid');
+  else if (activeFilter === 'overdue') filtered = orders.filter(o => o.is_overdue);
+  else if (activeFilter === 'completed') filtered = orders.filter(o => o.fulfillment_status === 'completed');
+  else if (activeFilter !== 'all') filtered = orders.filter(o => o.status === activeFilter);
+
+  const banner = document.getElementById('history-banner');
+  if (searchQuery){
+    filtered = filtered.filter(o => o.customer_name.toLowerCase().includes(searchQuery.toLowerCase()));
+    const matchingNames = [...new Set(orders.filter(o => o.customer_name.toLowerCase().includes(searchQuery.toLowerCase())).map(o => o.customer_name))];
+    if (matchingNames.length === 1){
+      const custOrders = orders.filter(o => o.customer_name === matchingNames[0]);
+      const totalSpend = custOrders.filter(o => o.status === 'confirmed').reduce((s,o) => s + o.total_amount, 0);
+      banner.style.display = 'block';
+      banner.innerHTML = `
+        <div class="card" style="margin-bottom:14px; padding:14px 18px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+            <div><strong>${matchingNames[0]}</strong> — customer history</div>
+            <div style="font-size:12.5px; color:var(--muted);">
+              ${custOrders.length} order${custOrders.length===1?'':'s'} total &middot;
+              ${custOrders.filter(o=>o.status==='confirmed').length} confirmed &middot;
+              ${fmtMoney(totalSpend)} confirmed revenue
+            </div>
+          </div>
+        </div>`;
+    } else {
+      banner.style.display = 'none';
+      banner.innerHTML = '';
+    }
+  } else {
+    banner.style.display = 'none';
+    banner.innerHTML = '';
+  }
+
+  if (filtered.length === 0){
+    tbody.innerHTML = '<tr><td colspan="10" class="empty">No orders in this view yet.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = filtered.map(o => `
+    <tr class="order-row ${o.id === selectedId ? 'selected' : ''}" onclick="selectOrder(${o.id})">
+      <td class="mono">#${o.id}</td>
+      <td><span style="cursor:pointer; text-decoration:underline dotted; text-underline-offset:3px;" onclick="event.stopPropagation(); viewCustomerHistory('${o.customer_name.replace(/'/g, "\\'")}')" title="View this customer's order history">${o.customer_name}</span></td>
+      <td><span class="qty-badge">${o.total_quantity}</span></td>
+      <td>${fmtMoney(o.total_amount)}</td>
+      <td>${o.delivery_date ? (o.is_overdue ? `<span class="badge overdue">Overdue</span> ${o.delivery_date}` : o.delivery_date) : '—'}</td>
+      <td>${o.assigned_to ? o.assigned_to : '<span class="badge unassigned">Unassigned</span>'}</td>
+      <td><span class="badge ${o.payment_status}">${fmtLabel(o.payment_status)}</span></td>
+      <td><span class="badge ${o.fulfillment_status}">${fmtLabel(o.fulfillment_status)}</span></td>
+      <td><span class="badge ${o.status}">${fmtLabel(o.status)}</span></td>
+      <td class="mono">${fmtDate(o.created_at)}</td>
+    </tr>
+  `).join('');
+}
+
+function viewCustomerHistory(name){
+  document.getElementById('customer-search').value = name;
+  searchQuery = name;
+  document.getElementById('clear-search').style.display = 'inline';
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelector('.tab[data-filter="all"]').classList.add('active');
+  activeFilter = 'all';
+  renderTable();
+}
+
+function clearSearch(){
+  document.getElementById('customer-search').value = '';
+  searchQuery = '';
+  document.getElementById('clear-search').style.display = 'none';
+  renderTable();
+}
+
+document.getElementById('customer-search').addEventListener('input', (e) => {
+  searchQuery = e.target.value.trim();
+  document.getElementById('clear-search').style.display = searchQuery ? 'inline' : 'none';
+  renderTable();
+});
+
+async function selectOrder(id){
+  selectedId = id;
+  renderTable();
+  const res = await fetch(API + '/orders/' + id);
+  const order = await res.json();
+  renderDetail(order);
+}
+
+function renderDetail(order){
+  const itemsHtml = order.items.map(i => `
+    <div class="item-row">
+      <div class="top">
+        <span>${i.product_name} × ${i.quantity}</span>
+        <span>${i.line_total ? fmtMoney(i.line_total) : '—'}</span>
+      </div>
+      ${i.issue ? `<span class="issue">⚠ ${i.issue}</span>` : (i.sku_matched ? `<span class="sku">${i.sku_matched}</span>` : '')}
+    </div>
+  `).join('');
+
+  let actionsHtml = '';
+  if (order.status === 'needs_review'){
+    actionsHtml = `
+      <div class="btn-row">
+        <button class="btn-confirm" onclick="resolveOrder(${order.id}, 'confirm')">Approve &amp; confirm</button>
+        <button class="btn-reject" onclick="resolveOrder(${order.id}, 'reject')">Reject order</button>
+      </div>`;
+  } else if (order.status === 'confirmed'){
+    actionsHtml = `
+      <div class="btn-row">
+        <button class="btn-reject" onclick="confirmAction('${order.id}', 'reject', 'Cancel this confirmed order and restore its stock?')">Cancel order</button>
+      </div>`;
+  } else if (order.status === 'rejected'){
+    actionsHtml = `
+      <div class="btn-row">
+        <button class="btn-confirm" onclick="resolveOrder(${order.id}, 'confirm')">Re-approve order</button>
+      </div>`;
+  }
+
+  const staffOptions = STAFF.map(s => `<option value="${s === 'Unassigned' ? '' : s}" ${order.assigned_to === s ? 'selected' : ''}>${s}</option>`).join('');
+  const fulfillmentOptions = ['not_started','in_progress','completed'].map(s =>
+    `<option value="${s}" ${order.fulfillment_status === s ? 'selected' : ''}>${fmtLabel(s)}</option>`).join('');
+
+  const documentHtml = order.has_document ? `
+    <div class="doc-link">
+      <span>📎 ${order.attachment_filename}</span>
+      <a href="${API}/orders/${order.id}/document" target="_blank">Download</a>
+    </div>` : `<div class="hint" style="margin-top:8px;">No original document — this order arrived as email text only.</div>`;
+
+  const invoiceHtml = order.status === 'confirmed' ? `
+    <div class="doc-link">
+      <span>🧾 Invoice INV-${String(order.id).padStart(5,'0')}</span>
+      <a href="${API}/orders/${order.id}/invoice" target="_blank">Download / Print</a>
+    </div>` : `<div class="hint" style="margin-top:8px;">Invoices are generated once an order is confirmed.</div>`;
+
+  const overdueHtml = order.is_overdue ? `<span class="badge overdue" style="margin-left:6px;">Overdue</span>` : '';
+
+  const historyHtml = (order.history || []).map(h => `
+    <div class="timeline-item">
+      <div class="timeline-dot"></div>
+      <div class="timeline-body">
+        <div class="ev">${h.event}</div>
+        ${h.detail ? `<div class="det">${h.detail}</div>` : ''}
+        <div class="ts">${fmtDateTime(h.timestamp)}</div>
+      </div>
+    </div>
+  `).join('');
+
+  document.getElementById('detail-body').innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <strong class="mono">Order #${order.id}</strong>
+      <span class="badge ${order.status}">${fmtLabel(order.status)}</span>
+    </div>
+
+    <div class="detail-item"><span>Customer</span><span>${order.customer_name}</span></div>
+    <div class="detail-item"><span>Email</span><span>${order.customer_email || '—'}</span></div>
+    <div class="detail-item"><span>Phone</span><span>${order.customer_phone || '—'}</span></div>
+    <div class="detail-item"><span>Shipping address</span><span>${order.shipping_address || '—'}</span></div>
+    <div class="detail-item"><span>Deadline</span><span>${order.delivery_date || '—'}${overdueHtml}</span></div>
+    <div class="detail-item"><span>Date received</span><span>${fmtDate(order.created_at)}</span></div>
+    <div class="detail-item"><span>Format</span><span>${fmtSource(order.source)}</span></div>
+
+    <label style="margin-top:14px;">Order items</label>
+    ${itemsHtml}
+    <div class="total-line"><span>Total (${order.total_quantity} units)</span><span>${fmtMoney(order.total_amount)}</span></div>
+    ${order.review_notes ? `<div class="notes">${order.review_notes}</div>` : ''}
+    ${actionsHtml}
+
+    <label style="margin-top:16px;">📎 Original document</label>
+    ${documentHtml}
+
+    <label style="margin-top:16px;">🧾 Invoice</label>
+    ${invoiceHtml}
+
+    <label style="margin-top:16px;">👤 Assigned to</label>
+    <div class="inline-form">
+      <select id="assign-select">${staffOptions}</select>
+      <button class="btn-secondary" style="margin:0; width:auto;" onclick="assignOrder(${order.id})">Save</button>
+    </div>
+
+    <label style="margin-top:16px;">💰 Finance</label>
+    <div class="detail-item"><span>Total due</span><span>${fmtMoney(order.total_amount)}</span></div>
+    <div class="detail-item"><span>Amount received</span><span>${fmtMoney(order.amount_paid)}</span></div>
+    <div class="detail-item"><span>Balance</span><span>${fmtMoney(order.balance_due)}</span></div>
+    <div class="detail-item"><span>Status</span><span><span class="badge ${order.payment_status}">${fmtLabel(order.payment_status)}</span></span></div>
+    <div class="inline-form">
+      <input type="number" id="payment-input" placeholder="Amount received" min="0" step="0.01">
+      <button class="btn-secondary" style="margin:0; width:auto;" onclick="updatePayment(${order.id})">Record</button>
+    </div>
+
+    <label style="margin-top:16px;">📦 Fulfillment</label>
+    <div class="inline-form">
+      <select id="fulfillment-select">${fulfillmentOptions}</select>
+      <button class="btn-secondary" style="margin:0; width:auto;" onclick="updateFulfillment(${order.id})">Update</button>
+    </div>
+
+    <label style="margin-top:16px;">📝 Notes</label>
+    <div class="hint" style="margin-top:-4px; margin-bottom:6px;">Private comments for your team — not sent to the customer.</div>
+    <textarea id="owner-notes-input" placeholder="e.g. Called customer to confirm delivery window...">${order.owner_notes || ''}</textarea>
+    <button class="btn-secondary" style="margin-top:6px;" onclick="saveOwnerNotes(${order.id})">Save note</button>
+
+    <div id="email-slot"></div>
+
+    <label style="margin-top:16px;">🕘 History</label>
+    <div class="timeline">${historyHtml}</div>
+  `;
+
+  const emailToPreview = order.confirmation_email
+    ? { label: 'Confirmation email', data: order.confirmation_email }
+    : order.rejection_email
+    ? { label: 'Rejection email', data: order.rejection_email }
+    : order.review_email
+    ? { label: "Review notice email", data: order.review_email }
+    : order.shipping_email
+    ? { label: 'Shipping email', data: order.shipping_email }
+    : null;
+
+  if (emailToPreview){
+    document.getElementById('email-slot').innerHTML =
+      `<label style="margin-top:16px;">${emailToPreview.label}${!settingsSendIsOn ? ' (preview — not sent, auto-send is off)' : ''}</label><div class="email-preview">${emailToPreview.data.body}</div>`;
+  }
+}
+
+let settingsSendIsOn = false;
+
+async function resolveOrder(id, decision){
+  const form = new FormData();
+  form.append('decision', decision);
+  await fetch(API + `/orders/${id}/resolve`, { method:'POST', body: form });
+  const messages = {
+    confirm: 'Order approved and confirmed.',
+    reject: 'Order rejected.',
+  };
+  toast(messages[decision] || 'Order updated.');
+  await loadOrders();
+  selectOrder(id);
+}
+
+function confirmAction(id, decision, promptText){
+  if (window.confirm(promptText)){
+    resolveOrder(id, decision);
+  }
+}
+
+async function saveOwnerNotes(id){
+  const note = document.getElementById('owner-notes-input').value;
+  const form = new FormData();
+  form.append('note', note);
+  await fetch(API + `/orders/${id}/notes`, { method:'POST', body: form });
+  toast('Note saved.');
+  await loadOrders();
+  selectOrder(id);
+}
+
+async function assignOrder(id){
+  const assignee = document.getElementById('assign-select').value;
+  if (!assignee){ toast('Pick a team member first.'); return; }
+  const form = new FormData();
+  form.append('assignee', assignee);
+  await fetch(API + `/orders/${id}/assign`, { method:'POST', body: form });
+  toast(`Assigned to ${assignee}.`);
+  await loadOrders();
+  selectOrder(id);
+}
+
+async function updatePayment(id){
+  const amount = document.getElementById('payment-input').value;
+  if (amount === ''){ toast('Enter an amount first.'); return; }
+  const form = new FormData();
+  form.append('amount_paid', amount);
+  await fetch(API + `/orders/${id}/payment`, { method:'POST', body: form });
+  toast('Payment recorded.');
+  await loadOrders();
+  selectOrder(id);
+}
+
+async function updateFulfillment(id){
+  const status = document.getElementById('fulfillment-select').value;
+  const form = new FormData();
+  form.append('fulfillment_status', status);
+  await fetch(API + `/orders/${id}/fulfillment`, { method:'POST', body: form });
+  toast('Fulfillment status updated.');
+  await loadOrders();
+  selectOrder(id);
+}
+
+document.getElementById('tabs').addEventListener('click', (e) => {
+  if (!e.target.classList.contains('tab')) return;
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  e.target.classList.add('active');
+  activeFilter = e.target.dataset.filter;
+  renderTable();
+});
+
+function renderRecent(){
+  const list = document.getElementById('recent-list');
+  if (recentSubmissions.length === 0){
+    list.innerHTML = '<div class="hint">Nothing submitted yet.</div>';
+    return;
+  }
+  list.innerHTML = recentSubmissions.map(r => `
+    <div class="recent-mini">
+      <span>#${r.id} — ${r.customer}</span>
+      <span class="badge ${r.status}">${fmtLabel(r.status)}</span>
+    </div>
+  `).join('');
+}
+
+document.getElementById('submit-order').addEventListener('click', async () => {
+  const emailText = document.getElementById('email-text').value.trim();
+  const senderName = document.getElementById('sender-name').value.trim();
+  const senderEmail = document.getElementById('sender-email').value.trim();
+  const senderPhone = document.getElementById('sender-phone').value.trim();
+  const excelFile = document.getElementById('excel-file').files[0];
+  const pdfFile = document.getElementById('pdf-file').files[0];
+
+  if (!emailText && !excelFile && !pdfFile){
+    toast('Add email text or an attachment first.');
+    return;
+  }
+
+  const form = new FormData();
+  if (emailText) form.append('email_text', emailText);
+  if (senderName) form.append('sender_name', senderName);
+  if (senderEmail) form.append('sender_email', senderEmail);
+  if (senderPhone) form.append('sender_phone', senderPhone);
+  if (excelFile) form.append('excel_file', excelFile);
+  if (pdfFile) form.append('pdf_file', pdfFile);
+
+  const btn = document.getElementById('submit-order');
+  btn.textContent = 'Processing…';
+  btn.disabled = true;
+
+  try {
+    const res = await fetch(API + '/orders/process', { method: 'POST', body: form });
+    const result = await res.json();
+    toast(`Order #${result.order_id} → ${fmtLabel(result.status)}`);
+
+    recentSubmissions.unshift({ id: result.order_id, customer: result.customer_name, status: result.status });
+    recentSubmissions = recentSubmissions.slice(0, 5);
+    renderRecent();
+
+    document.getElementById('email-text').value = '';
+    document.getElementById('sender-name').value = '';
+    document.getElementById('sender-email').value = '';
+    document.getElementById('sender-phone').value = '';
+    document.getElementById('excel-file').value = '';
+    document.getElementById('pdf-file').value = '';
+
+    await loadOrders();
+    goToView('orders');
+    selectOrder(result.order_id);
+  } catch(err){
+    toast('Something went wrong processing that order.');
+  } finally {
+    btn.textContent = 'Process order';
+    btn.disabled = false;
+  }
+});
+
+// ---------- Analytics ----------
+async function loadAnalytics(){
+  const res = await fetch(API + '/analytics');
+  const a = await res.json();
+
+  document.getElementById('analytics-stats').innerHTML = `
+    <div class="stat-card"><div class="n">${a.total_orders}</div><div class="l">Total orders</div></div>
+    <div class="stat-card"><div class="n">${a.auto_confirm_rate}%</div><div class="l">Auto-confirm rate</div></div>
+    <div class="stat-card ${a.overdue_count > 0 ? 'danger' : ''}"><div class="n">${a.overdue_count}</div><div class="l">Overdue orders</div></div>
+    <div class="stat-card"><div class="n">${fmtMoney(a.revenue_confirmed)}</div><div class="l">Confirmed revenue</div></div>
+    <div class="stat-card"><div class="n">${fmtMoney(a.revenue_collected)}</div><div class="l">Collected</div></div>
+    <div class="stat-card ${a.revenue_outstanding > 0 ? 'warn' : ''}"><div class="n">${fmtMoney(a.revenue_outstanding)}</div><div class="l">Outstanding</div></div>
+    <div class="stat-card"><div class="n">${a.needs_review_count}</div><div class="l">Needs review</div></div>
+    <div class="stat-card"><div class="n">${a.rejected_count}</div><div class="l">Rejected</div></div>
+  `;
+
+  const maxFormat = Math.max(1, ...Object.values(a.orders_by_format));
+  document.getElementById('format-bars').innerHTML = Object.entries(a.orders_by_format).map(([k,v]) => `
+    <div class="bar-row">
+      <div class="bar-label">${fmtSource(k)}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${(v/maxFormat*100)}%;"></div></div>
+      <div class="bar-val">${v}</div>
+    </div>`).join('');
+
+  const maxFulfill = Math.max(1, ...Object.values(a.fulfillment_breakdown));
+  document.getElementById('fulfillment-bars').innerHTML = Object.entries(a.fulfillment_breakdown).map(([k,v]) => `
+    <div class="bar-row">
+      <div class="bar-label">${fmtLabel(k)}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${(v/maxFulfill*100)}%;"></div></div>
+      <div class="bar-val">${v}</div>
+    </div>`).join('');
+
+  const lowStockCard = document.getElementById('low-stock-card');
+  if (a.low_stock_products.length === 0){
+    lowStockCard.style.display = 'none';
+  } else {
+    lowStockCard.style.display = 'block';
+    document.getElementById('low-stock-list').innerHTML = a.low_stock_products.map(p => `
+      <div class="detail-item"><span>${p.name} <span class="mono">(${p.sku})</span></span><span>${p.stock_qty} left</span></div>
+    `).join('');
+  }
+}
+
+// ---------- Inventory ----------
+async function loadInventory(){
+  const res = await fetch(API + '/catalog');
+  const products = await res.json();
+  document.getElementById('inventory-tbody').innerHTML = products.map(p => {
+    const pct = Math.min(100, (p.stock_qty / p.max_order_qty) * 100);
+    const color = p.stock_qty < 50 ? 'var(--rejected)' : p.stock_qty < 150 ? 'var(--review)' : 'var(--confirmed)';
+    return `
+      <tr>
+        <td class="mono">${p.sku}</td>
+        <td>${p.name}</td>
+        <td><input type="number" min="0" step="0.01" value="${p.unit_price}" id="price-${p.id}" style="width:90px; padding:5px 7px;"></td>
+        <td><input type="number" min="0" value="${p.max_order_qty}" id="max-${p.id}" style="width:70px; padding:5px 7px;"></td>
+        <td>
+          <span class="stock-bar-track"><span class="stock-bar-fill" style="width:${pct}%; background:${color};"></span></span>
+          <input type="number" min="0" value="${p.stock_qty}" id="stock-${p.id}" style="width:70px; padding:5px 7px;">
+          ${p.stock_qty < 50 ? ' <span class="badge overdue">Low</span>' : ''}
+        </td>
+        <td><button class="btn-secondary" style="margin:0; width:auto; padding:6px 12px;" onclick="saveProduct(${p.id})">Save</button></td>
+      </tr>`;
+  }).join('');
+}
+
+async function saveProduct(id){
+  const unit_price = document.getElementById(`price-${id}`).value;
+  const max_order_qty = document.getElementById(`max-${id}`).value;
+  const stock_qty = document.getElementById(`stock-${id}`).value;
+
+  const form = new FormData();
+  form.append('unit_price', unit_price);
+  form.append('max_order_qty', max_order_qty);
+  form.append('stock_qty', stock_qty);
+
+  const res = await fetch(API + `/catalog/${id}`, { method: 'POST', body: form });
+  if (res.ok){
+    toast('Product updated.');
+    loadInventory();
+  } else {
+    const err = await res.json();
+    toast(err.detail || 'Could not update product.');
+  }
+}
+
+document.getElementById('add-product-btn').addEventListener('click', async () => {
+  const sku = document.getElementById('new-sku').value.trim();
+  const name = document.getElementById('new-name').value.trim();
+  const unit_price = document.getElementById('new-price').value;
+  const max_order_qty = document.getElementById('new-max').value;
+  const stock_qty = document.getElementById('new-stock').value || 0;
+
+  if (!sku || !name || !unit_price || !max_order_qty){
+    toast('Fill in SKU, name, price, and max order quantity first.');
+    return;
+  }
+
+  const form = new FormData();
+  form.append('sku', sku);
+  form.append('name', name);
+  form.append('unit_price', unit_price);
+  form.append('max_order_qty', max_order_qty);
+  form.append('stock_qty', stock_qty);
+
+  const res = await fetch(API + '/catalog', { method: 'POST', body: form });
+  if (res.ok){
+    toast(`Added ${name} to the catalog.`);
+    document.getElementById('new-sku').value = '';
+    document.getElementById('new-name').value = '';
+    document.getElementById('new-price').value = '';
+    document.getElementById('new-max').value = '';
+    document.getElementById('new-stock').value = '';
+    loadInventory();
+  } else {
+    const err = await res.json();
+    toast(err.detail || 'Could not add product.');
+  }
+});
+
+// ---------- Settings / email connector ----------
+let pendingMode = false;
+let pendingAutoSend = false;
+
+function setMode(auto){
+  pendingMode = auto;
+  document.getElementById('mode-manual').style.outline = auto ? 'none' : '2px solid var(--indigo)';
+  document.getElementById('mode-auto').style.outline = auto ? '2px solid var(--indigo)' : 'none';
+  document.getElementById('auto-fields').style.display = auto ? 'block' : 'none';
+  document.getElementById('mode-explainer').textContent = auto
+    ? 'Automatic: the system checks the connected inbox on a timer and processes new mail without you doing anything.'
+    : 'Manual: use the "New order" page to paste emails or upload documents yourself.';
+}
+
+function setAutoSend(on){
+  pendingAutoSend = on;
+  document.getElementById('send-off').style.outline = on ? 'none' : '2px solid var(--indigo)';
+  document.getElementById('send-on').style.outline = on ? '2px solid var(--indigo)' : 'none';
+}
+
+async function loadEmailSettings(){
+  const res = await fetch(API + '/settings/email');
+  const s = await res.json();
+  setMode(s.enabled);
+  setAutoSend(s.auto_send_emails);
+  settingsSendIsOn = s.auto_send_emails;
+  document.getElementById('settings-email').value = s.email_address || '';
+  document.getElementById('settings-imap').value = s.imap_server || 'imap.gmail.com';
+  document.getElementById('settings-folder').value = s.folder || 'INBOX';
+  document.getElementById('settings-interval').value = s.poll_interval_seconds || 60;
+  document.getElementById('settings-gemini-model').value = s.gemini_model || 'gemini-2.0-flash';
+
+  const aiConfigured = s.gemini_api_key && s.gemini_api_key.length > 0;
+
+  const statusEl = document.getElementById('connector-status');
+  const configuredBadge = s.is_configured
+    ? '<span class="badge confirmed">Configured</span>'
+    : '<span class="badge unassigned">Not configured</span>';
+  const modeBadge = s.enabled ? '<span class="badge confirmed">Automatic fetch</span>' : '<span class="badge unassigned">Manual fetch</span>';
+  const sendBadge = s.auto_send_emails ? '<span class="badge confirmed">Sending live</span>' : '<span class="badge unassigned">Preview only</span>';
+  const aiModeBadge = aiConfigured
+    ? '<span class="badge confirmed">AI primary (rules as fallback)</span>'
+    : '<span class="badge unassigned">Rules &amp; regex only</span>';
+  statusEl.innerHTML = `
+    <div class="detail-item"><span>Fetch mode</span><span>${modeBadge}</span></div>
+    <div class="detail-item"><span>Send mode</span><span>${sendBadge}</span></div>
+    <div class="detail-item"><span>Detection &amp; extraction</span><span>${aiModeBadge}</span></div>
+    <div class="detail-item"><span>Inbox credentials</span><span>${configuredBadge}</span></div>
+    <div class="detail-item"><span>Last checked</span><span>${s.last_poll_at ? fmtDateTime(s.last_poll_at) : 'Never'}</span></div>
+    <div class="detail-item"><span>Last run — orders created</span><span>${s.last_poll_count}</span></div>
+    <div class="detail-item"><span>Last run — skipped (not orders)</span><span>${s.last_skip_count || 0}</span></div>
+    <div class="detail-item"><span>Last run — AI calls used</span><span>${s.last_ai_calls || 0}</span></div>
+    ${s.last_error ? `<div class="notes">${s.last_error}</div>` : ''}
+  `;
+}
+
+document.getElementById('save-settings').addEventListener('click', async () => {
+  const form = new FormData();
+  form.append('enabled', pendingMode ? 'true' : 'false');
+  form.append('auto_send_emails', pendingAutoSend ? 'true' : 'false');
+  form.append('email_address', document.getElementById('settings-email').value.trim());
+  const pw = document.getElementById('settings-app-password').value.trim();
+  if (pw) form.append('app_password', pw);
+  form.append('imap_server', document.getElementById('settings-imap').value.trim());
+  form.append('folder', document.getElementById('settings-folder').value.trim());
+  form.append('poll_interval_seconds', document.getElementById('settings-interval').value);
+  const geminiKey = document.getElementById('settings-gemini-key').value.trim();
+  if (geminiKey) form.append('gemini_api_key', geminiKey);
+  form.append('gemini_model', document.getElementById('settings-gemini-model').value.trim());
+
+  const res = await fetch(API + '/settings/email', { method: 'POST', body: form });
+  if (res.ok){
+    toast('Settings saved.');
+    document.getElementById('settings-app-password').value = '';
+    document.getElementById('settings-gemini-key').value = '';
+    loadEmailSettings();
+  } else {
+    const err = await res.json();
+    toast(err.detail || 'Could not save settings.');
+  }
+});
+
+document.getElementById('poll-now-btn').addEventListener('click', async () => {
+  const btn = document.getElementById('poll-now-btn');
+  btn.textContent = 'Checking…';
+  btn.disabled = true;
+  const res = await fetch(API + '/settings/email/poll-now', { method: 'POST' });
+  const result = await res.json();
+  if (result.error){
+    toast(result.error);
+  } else {
+    toast(`Checked inbox — ${result.processed.length} order(s) created, ${result.skipped.length} skipped (not orders).`);
+    if (result.processed.length > 0) loadOrders();
+  }
+  loadEmailSettings();
+  btn.textContent = 'Poll now';
+  btn.disabled = false;
+});
+
+loadOrders();
+loadEmailSettings();
+</script>
+</body>
+</html>

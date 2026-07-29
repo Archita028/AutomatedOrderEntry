@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Order Desk — Automated Order Entry</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#241F1C;
+    --paper:#F7F3EC;
+    --surface:#FFFFFF;
+    --line:#E3DACB;
+    --indigo:#233A5E;
+    --indigo-soft:#EBEFF6;
+    --turmeric:#C68A1E;
+    --turmeric-soft:#FBF0DA;
+    --confirmed:#3D7A56;
+    --confirmed-soft:#E6F1EA;
+    --review:#B5751E;
+    --review-soft:#FBF0DA;
+    --rejected:#A13F3F;
+    --rejected-soft:#F7E9E8;
+    --muted:#8A8072;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; background:var(--paper); color:var(--ink);
+    font-family:'Inter',sans-serif; font-size:14px; line-height:1.5;
+  }
+  .topbar{
+    display:flex; align-items:baseline; justify-content:space-between;
+    padding:28px 40px 20px; border-bottom:1px solid var(--line);
+    background:var(--surface);
+  }
+  .brand{display:flex; align-items:baseline; gap:12px;}
+  .brand .mark{
+    width:34px; height:34px; border-radius:7px; background:var(--indigo);
+    display:inline-flex; align-items:center; justify-content:center;
+    font-family:'Fraunces',serif; color:var(--turmeric-soft); font-size:17px; font-weight:600;
+  }
+  h1{font-family:'Fraunces',serif; font-weight:600; font-size:22px; margin:0;}
+  .sub{color:var(--muted); font-size:12.5px; margin-top:2px;}
+  .stats{display:flex; gap:28px;}
+  .stat{text-align:right;}
+  .stat .n{font-family:'Fraunces',serif; font-size:22px; font-weight:600;}
+  .stat .l{font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted);}
+
+  .layout{display:grid; grid-template-columns:1fr 380px; gap:0; min-height:calc(100vh - 95px);}
+  .main{padding:28px 40px; border-right:1px solid var(--line);}
+  .side{padding:28px 28px;}
+
+  .tabs{display:flex; gap:6px; margin-bottom:18px;}
+  .tab{
+    padding:7px 14px; border-radius:20px; font-size:12.5px; font-weight:500;
+    background:var(--surface); border:1px solid var(--line); cursor:pointer; color:var(--muted);
+  }
+  .tab.active{background:var(--indigo); color:#fff; border-color:var(--indigo);}
+
+  table{width:100%; border-collapse:collapse; background:var(--surface); border-radius:10px; overflow:hidden; border:1px solid var(--line);}
+  th{
+    text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:.05em;
+    color:var(--muted); font-weight:600; padding:12px 16px; border-bottom:1px solid var(--line);
+  }
+  td{padding:13px 16px; border-bottom:1px solid var(--line); font-size:13.5px;}
+  tr:last-child td{border-bottom:none;}
+  tr.order-row{cursor:pointer; transition:background .1s;}
+  tr.order-row:hover{background:var(--indigo-soft);}
+  tr.order-row.selected{background:var(--indigo-soft);}
+  .empty{padding:40px; text-align:center; color:var(--muted);}
+
+  .badge{
+    display:inline-block; padding:3px 10px; border-radius:20px; font-size:11px; font-weight:600;
+    text-transform:uppercase; letter-spacing:.03em;
+  }
+  .badge.confirmed{background:var(--confirmed-soft); color:var(--confirmed);}
+  .badge.needs_review{background:var(--review-soft); color:var(--review);}
+  .badge.rejected{background:var(--rejected-soft); color:var(--rejected);}
+  .mono{font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--muted);}
+
+  .card{
+    background:var(--surface); border:1px solid var(--line); border-radius:10px;
+    padding:18px; margin-bottom:18px;
+  }
+  .card h2{font-family:'Fraunces',serif; font-size:15px; margin:0 0 4px; font-weight:600;}
+  .card .hint{font-size:12px; color:var(--muted); margin-bottom:14px;}
+
+  label{display:block; font-size:11.5px; font-weight:600; color:var(--muted); margin:12px 0 5px; text-transform:uppercase; letter-spacing:.03em;}
+  label:first-of-type{margin-top:0;}
+  textarea, input[type=text], input[type=email]{
+    width:100%; border:1px solid var(--line); border-radius:7px; padding:9px 11px;
+    font-family:'Inter',sans-serif; font-size:13px; background:var(--paper); resize:vertical;
+  }
+  textarea{min-height:90px;}
+  input[type=file]{font-size:12px; width:100%;}
+  .row2{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+
+  button{
+    font-family:'Inter',sans-serif; font-weight:600; font-size:13px; cursor:pointer;
+    border:none; border-radius:7px; padding:10px 16px;
+  }
+  .btn-primary{background:var(--indigo); color:#fff; width:100%; margin-top:14px;}
+  .btn-primary:hover{background:#1a2c48;}
+  .btn-confirm{background:var(--confirmed); color:#fff;}
+  .btn-reject{background:var(--rejected); color:#fff;}
+  .btn-row{display:flex; gap:8px; margin-top:12px;}
+  .btn-row button{flex:1;}
+
+  .detail-item{
+    display:flex; justify-content:space-between; padding:9px 0; border-bottom:1px dashed var(--line);
+    font-size:13px;
+  }
+  .detail-item:last-child{border-bottom:none;}
+  .detail-item .issue{color:var(--rejected); font-size:11.5px; display:block; margin-top:2px;}
+  .total-line{display:flex; justify-content:space-between; font-weight:700; padding-top:10px; font-size:14px;}
+  .notes{background:var(--review-soft); border-radius:7px; padding:10px 12px; font-size:12.5px; color:var(--review); margin-top:10px;}
+  .email-preview{
+    background:var(--indigo-soft); border-radius:7px; padding:12px; font-family:'JetBrains Mono',monospace;
+    font-size:11.5px; white-space:pre-wrap; margin-top:10px; color:var(--indigo); max-height:220px; overflow:auto;
+  }
+  .placeholder{color:var(--muted); text-align:center; padding:50px 10px; font-size:13px;}
+  .toast{
+    position:fixed; bottom:24px; right:24px; background:var(--indigo); color:#fff; padding:12px 18px;
+    border-radius:8px; font-size:13px; opacity:0; transform:translateY(8px); transition:all .25s; pointer-events:none;
+  }
+  .toast.show{opacity:1; transform:translateY(0);}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <span class="mark">OD</span>
+    <div>
+      <h1>Order Desk</h1>
+      <div class="sub">Automated order entry — email, spreadsheet &amp; PDF intake</div>
+    </div>
+  </div>
+  <div class="stats" id="stats">
+    <div class="stat"><div class="n" id="stat-total">0</div><div class="l">Total</div></div>
+    <div class="stat"><div class="n" id="stat-confirmed">0</div><div class="l">Confirmed</div></div>
+    <div class="stat"><div class="n" id="stat-review">0</div><div class="l">Needs Review</div></div>
+  </div>
+</div>
+
+<div class="layout">
+  <div class="main">
+    <div class="tabs" id="tabs">
+      <div class="tab active" data-filter="all">All orders</div>
+      <div class="tab" data-filter="confirmed">Confirmed</div>
+      <div class="tab" data-filter="needs_review">Needs review</div>
+      <div class="tab" data-filter="rejected">Rejected</div>
+    </div>
+    <table>
+      <thead>
+        <tr><th>Order</th><th>Customer</th><th>Source</th><th>Total</th><th>Status</th></tr>
+      </thead>
+      <tbody id="order-tbody">
+        <tr><td colspan="5" class="empty">No orders yet — submit one from the panel on the right →</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="side">
+    <div class="card">
+      <h2>Simulate an incoming order</h2>
+      <div class="hint">Paste an email body, and/or attach an Excel or PDF order — mirrors a real inbox message.</div>
+      <label>Sender name</label>
+      <input type="text" id="sender-name" placeholder="e.g. Sunrise Textiles">
+      <label>Sender email</label>
+      <input type="email" id="sender-email" placeholder="e.g. orders@sunrisetextiles.com">
+      <label>Email body text</label>
+      <textarea id="email-text" placeholder="Hi, please process order for 50 units of Cotton Shirt Blue L and 30 units of Denim Jeans Black 32. Need by August 5."></textarea>
+      <div class="row2">
+        <div>
+          <label>Excel attachment</label>
+          <input type="file" id="excel-file" accept=".xlsx,.xls,.csv">
+        </div>
+        <div>
+          <label>PDF attachment</label>
+          <input type="file" id="pdf-file" accept=".pdf">
+        </div>
+      </div>
+      <button class="btn-primary" id="submit-order">Process order</button>
+    </div>
+
+    <div class="card" id="detail-card">
+      <h2>Order detail</h2>
+      <div id="detail-body"><div class="placeholder">Select an order from the list to see line items, validation results, and the confirmation email.</div></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const API = '';
+let orders = [];
+let selectedId = null;
+let activeFilter = 'all';
+
+function toast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+function fmtMoney(v){ return 'Rs.' + Number(v).toLocaleString('en-IN', {maximumFractionDigits:2}); }
+
+async function loadOrders(){
+  const res = await fetch(API + '/orders');
+  orders = await res.json();
+  renderStats();
+  renderTable();
+}
+
+function renderStats(){
+  document.getElementById('stat-total').textContent = orders.length;
+  document.getElementById('stat-confirmed').textContent = orders.filter(o => o.status === 'confirmed').length;
+  document.getElementById('stat-review').textContent = orders.filter(o => o.status === 'needs_review').length;
+}
+
+function renderTable(){
+  const tbody = document.getElementById('order-tbody');
+  const filtered = activeFilter === 'all' ? orders : orders.filter(o => o.status === activeFilter);
+  if (filtered.length === 0){
+    tbody.innerHTML = '<tr><td colspan="5" class="empty">No orders in this view yet.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = filtered.map(o => `
+    <tr class="order-row ${o.id === selectedId ? 'selected' : ''}" onclick="selectOrder(${o.id})">
+      <td class="mono">#${o.id}</td>
+      <td>${o.customer_name}</td>
+      <td class="mono">${o.source}</td>
+      <td>${fmtMoney(o.total_amount)}</td>
+      <td><span class="badge ${o.status}">${o.status.replace('_',' ')}</span></td>
+    </tr>
+  `).join('');
+}
+
+async function selectOrder(id){
+  selectedId = id;
+  renderTable();
+  const res = await fetch(API + '/orders/' + id);
+  const order = await res.json();
+  renderDetail(order);
+}
+
+function renderDetail(order){
+  const itemsHtml = order.items.map(i => `
+    <div class="detail-item">
+      <span>
+        ${i.product_name} × ${i.quantity}
+        ${i.issue ? `<span class="issue">⚠ ${i.issue}</span>` : (i.sku_matched ? `<span class="mono" style="display:block;margin-top:2px;">${i.sku_matched}</span>` : '')}
+      </span>
+      <span>${i.line_total ? fmtMoney(i.line_total) : '—'}</span>
+    </div>
+  `).join('');
+
+  let actionsHtml = '';
+  if (order.status === 'needs_review'){
+    actionsHtml = `
+      <div class="btn-row">
+        <button class="btn-confirm" onclick="resolveOrder(${order.id}, 'confirm')">Approve &amp; confirm</button>
+        <button class="btn-reject" onclick="resolveOrder(${order.id}, 'reject')">Reject order</button>
+      </div>`;
+  }
+
+  document.getElementById('detail-body').innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <strong class="mono">Order #${order.id}</strong>
+      <span class="badge ${order.status}">${order.status.replace('_',' ')}</span>
+    </div>
+    <div class="detail-item"><span>Customer</span><span>${order.customer_name}</span></div>
+    <div class="detail-item"><span>Delivery</span><span>${order.delivery_date || '—'}</span></div>
+    ${itemsHtml}
+    <div class="total-line"><span>Total</span><span>${fmtMoney(order.total_amount)}</span></div>
+    ${order.review_notes ? `<div class="notes">${order.review_notes}</div>` : ''}
+    ${actionsHtml}
+    <div id="email-slot"></div>
+  `;
+
+  if (order.status === 'confirmed'){
+    renderConfirmationPreview(order);
+  }
+}
+
+// Confirmation emails are generated server-side at process/resolve time.
+// This re-derives the same preview text client-side purely for display —
+// not new business logic, just avoids an extra round trip.
+function renderConfirmationPreview(order){
+  const lines = order.items.filter(i => i.line_total).map(i => `  - ${i.product_name} x${i.quantity} @ ${fmtMoney(i.unit_price)} = ${fmtMoney(i.line_total)}`).join('\n');
+  const body = `Dear ${order.customer_name},\n\nYour order #${order.id} has been confirmed.\n\nItems:\n${lines}\n\nTotal: ${fmtMoney(order.total_amount)}\nExpected delivery: ${order.delivery_date || 'to be confirmed'}\n\nThank you for your order.`;
+  document.getElementById('email-slot').innerHTML = `<div class="email-preview">${body}</div>`;
+}
+
+async function resolveOrder(id, decision){
+  const form = new FormData();
+  form.append('decision', decision);
+  await fetch(API + `/orders/${id}/resolve`, { method:'POST', body: form });
+  toast(decision === 'confirm' ? 'Order approved and confirmation sent.' : 'Order rejected.');
+  await loadOrders();
+  selectOrder(id);
+}
+
+document.getElementById('tabs').addEventListener('click', (e) => {
+  if (!e.target.classList.contains('tab')) return;
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  e.target.classList.add('active');
+  activeFilter = e.target.dataset.filter;
+  renderTable();
+});
+
+document.getElementById('submit-order').addEventListener('click', async () => {
+  const emailText = document.getElementById('email-text').value.trim();
+  const senderName = document.getElementById('sender-name').value.trim();
+  const senderEmail = document.getElementById('sender-email').value.trim();
+  const excelFile = document.getElementById('excel-file').files[0];
+  const pdfFile = document.getElementById('pdf-file').files[0];
+
+  if (!emailText && !excelFile && !pdfFile){
+    toast('Add email text or an attachment first.');
+    return;
+  }
+
+  const form = new FormData();
+  if (emailText) form.append('email_text', emailText);
+  if (senderName) form.append('sender_name', senderName);
+  if (senderEmail) form.append('sender_email', senderEmail);
+  if (excelFile) form.append('excel_file', excelFile);
+  if (pdfFile) form.append('pdf_file', pdfFile);
+
+  const btn = document.getElementById('submit-order');
+  btn.textContent = 'Processing…';
+  btn.disabled = true;
+
+  try {
+    const res = await fetch(API + '/orders/process', { method: 'POST', body: form });
+    const result = await res.json();
+    toast(`Order #${result.order_id} → ${result.status.replace('_',' ')}`);
+    document.getElementById('email-text').value = '';
+    document.getElementById('excel-file').value = '';
+    document.getElementById('pdf-file').value = '';
+    await loadOrders();
+    selectOrder(result.order_id);
+  } catch(err){
+    toast('Something went wrong processing that order.');
+  } finally {
+    btn.textContent = 'Process order';
+    btn.disabled = false;
+  }
+});
+
+loadOrders();
+</script>
+</body>
+</html>
